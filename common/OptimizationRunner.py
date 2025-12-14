@@ -45,6 +45,10 @@ import slothy.targets.aarch64.aarch64_big_experimental as Target_AArch64Big
 import slothy.targets.aarch64.apple_m1_firestorm_experimental as Target_AppleM1_firestorm
 import slothy.targets.aarch64.apple_m1_icestorm_experimental as Target_AppleM1_icestorm
 
+import slothy.targets.x86_64.x86_64_base as Arch_X86_64
+import slothy.targets.x86_64.intel_sapphire_rapids as Target_SapphireRapids
+import slothy.targets.x86_64.intel_skylake as Target_Skylake
+
 target_label_dict = {
     Target_CortexA55: "a55",
     Target_CortexA72: "a72",
@@ -55,12 +59,19 @@ target_label_dict = {
     Target_AppleM1_firestorm: "m1_firestorm",
     Target_AppleM1_icestorm: "m1_icestorm",
     Target_AArch64Big: "aarch64_big",
+
+    # x86-64
+    Target_SapphireRapids: "spr",
+    Target_Skylake: "skl",
 }
 
 arch_label_dict = {
     Arch_Armv7M: "armv7m",
     Arch_Armv81M: "armv8m",
     AArch64_Neon: "aarch64",
+
+    # x86-64
+    Arch_X86_64: "x86_64",
 }
 
 

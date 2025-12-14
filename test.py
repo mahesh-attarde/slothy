@@ -26,6 +26,7 @@
 #
 
 import argparse
+from pathlib import Path
 
 from common.OptimizationRunner import OptimizationRunnerException
 
@@ -38,6 +39,9 @@ import slothy.targets.aarch64.cortex_a72_frontend as Target_CortexA72
 import slothy.targets.aarch64.aarch64_big_experimental as Target_AArch64Big
 import slothy.targets.aarch64.apple_m1_firestorm_experimental as Target_AppleM1_firestorm
 import slothy.targets.aarch64.apple_m1_icestorm_experimental as Target_AppleM1_icestorm
+
+import slothy.targets.x86_64.intel_sapphire_rapids as Target_SapphireRapids
+import slothy.targets.x86_64.intel_skylake as Target_Skylake
 
 
 from tests.naive.armv7m._test import (
@@ -52,9 +56,18 @@ from tests.naive.aarch64._test import (
     test_instances as test_instances_aarch64,
 )
 
+from tests.naive.x86_64._test import (
+    test_instances as test_instances_x86_64,
+)
+
 
 def main():
-    tests = test_instances_armv7m + test_instances_armv8m + test_instances_aarch64
+    tests = (
+        test_instances_armv7m
+        + test_instances_armv8m
+        + test_instances_aarch64
+        + test_instances_x86_64
+    )
 
     all_test_names = [e.name for e in tests]
 
@@ -68,7 +81,9 @@ def main():
         help=f"The list of tests to be run, comma-separated list from "
         f"{all_test_names}. "
         f"Format: {{name}}_{{variant}}_{{target}}, e.g., "
-        "ntt_kyber_123_4567_scalar_load_a55",
+        "ntt_kyber_123_4567_scalar_load_a55. "
+        "Additionally, you can pass an input assembly filename like 'x86_simple0.s' "
+        "(basename or path); this will run all matching test instances.",
     )
     parser.add_argument("--dry-run", default=False, action="store_true")
     parser.add_argument("--debug", default=False, action="store_true")
@@ -90,6 +105,8 @@ def main():
             Target_AppleM1_firestorm.__name__,
             Target_AppleM1_icestorm.__name__,
             Target_AArch64Big.__name__,
+            Target_SapphireRapids.__name__,
+            Target_Skylake.__name__,
         ],
     )
     args = parser.parse_args()
@@ -99,15 +116,38 @@ def main():
         todo = all_test_names
     iterations = args.iterations
 
-    def run_test(name, **kwargs):
-        t = None
-        for e in tests:
-            if e.name == name:
-                t = e
-                break
-        if t is None:
-            raise OptimizationRunnerException(f"Could not find test {name}")
-        t.run(**kwargs)
+    def _select_tests(token: str):
+        # Primary mode: exact match on the instance name.
+        selected = [e for e in tests if e.name == token]
+        if selected:
+            return selected
+
+        # Convenience mode: pass a .s input filename (basename or full path).
+        tok = token.strip()
+        if tok.lower().endswith(".s"):
+            fname = Path(tok).name
+            stem = Path(fname).stem
+
+            by_infile = [e for e in tests if getattr(e, "infile", None) == stem]
+            if by_infile:
+                return by_infile
+
+            by_infile_full = [
+                e
+                for e in tests
+                if Path(getattr(e, "infile_full", "")).name == fname
+            ]
+            if by_infile_full:
+                return by_infile_full
+
+        return []
+
+    def run_test(token, **kwargs):
+        selected = _select_tests(token)
+        if not selected:
+            raise OptimizationRunnerException(f"Could not find test {token}")
+        for t in selected:
+            t.run(**kwargs)
 
     for e in todo:
         for _ in range(iterations):
